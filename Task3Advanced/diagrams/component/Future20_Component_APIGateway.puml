@@ -1,0 +1,30 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title "Будущее 2.0" — API Gateway Component Diagram
+
+Person(user, "Пациент / Сотрудник / Клиент банка")
+Container(iam, "IAM / SSO", "Keycloak")
+Container(domain_svc, "Доменные сервисы", "EHR, Payments, AI, и т. д.")
+Container(observability, "Observability", "Prometheus, Loki")
+
+Container_Boundary(GW, "API Gateway (Kong)") {
+  Component(tls, "TLS Termination", "", "Терминация HTTPS")
+  Component(auth, "JWT / OIDC Validator", "", "Валидация токенов от Keycloak")
+  Component(rate_limit, "Rate Limiter", "", "Лимиты per-client / per-domain")
+  Component(router, "Router", "", "Маршрутизация к домену")
+  Component(waf, "WAF / Bot Protection", "", "Защита от OWASP Top 10, L7-атак")
+  Component(request_log, "Request Log / Audit", "", "Логирование доступов для DPO")
+}
+
+Rel(user, tls, "HTTPS")
+Rel(tls, waf, "")
+Rel(waf, auth, "")
+Rel(auth, iam, "JWKS / OIDC discovery")
+Rel(auth, rate_limit, "")
+Rel(rate_limit, router, "")
+Rel(router, domain_svc, "REST / gRPC + JWT")
+Rel(router, request_log, "")
+Rel(request_log, observability, "Логи доступа")
+
+@enduml

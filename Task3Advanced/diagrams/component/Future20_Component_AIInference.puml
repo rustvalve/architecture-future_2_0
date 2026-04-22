@@ -1,0 +1,36 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title "Будущее 2.0" — AI Inference API Component Diagram
+
+Container(api_gw, "API Gateway", "Kong")
+Container(backbone, "Event Backbone", "Kafka")
+ContainerDb(feature_store, "Feature Store", "Feast (online)")
+ContainerDb(model_registry, "Model Registry", "MLflow")
+Container(observability, "Observability", "Prometheus / Grafana")
+
+Container_Boundary(AI, "AI Inference API (Python FastAPI + Triton)") {
+  Component(rest, "REST Adapter", "FastAPI", "Входящие запросы")
+  Component(auth, "Auth & Consent Check", "", "JWT + согласие на ИИ-обработку")
+  Component(feature_client, "Feature Client", "Feast SDK", "Получение онлайн-фичей")
+  Component(model_loader, "Model Loader", "Triton / KServe", "Загрузка и кэширование моделей")
+  Component(inference, "Inference Engine", "", "Запуск модели, постобработка")
+  Component(explainability, "Explainability", "SHAP / LIME", "Объяснение рекомендаций для врача")
+  Component(drift_monitor, "Drift Monitor", "", "Измерение отклонений входных данных")
+  Component(publisher, "Event Publisher", "Kafka producer", "Публикация ai.diagnosis.suggested")
+}
+
+Rel(api_gw, rest, "REST + JWT")
+Rel(rest, auth, "Проверка прав и согласия")
+Rel(rest, feature_client, "Запрос фичей")
+Rel(feature_client, feature_store, "Read online features")
+Rel(rest, inference, "Запуск инференса")
+Rel(inference, model_loader, "Загрузка модели")
+Rel(model_loader, model_registry, "Pull model version")
+Rel(inference, explainability, "Получение объяснения")
+Rel(inference, drift_monitor, "Семплирование входов")
+Rel(inference, publisher, "Событие по результату")
+Rel(publisher, backbone, "Publish: ai.diagnosis.suggested")
+Rel(drift_monitor, observability, "Метрики дрифта")
+
+@enduml

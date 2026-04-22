@@ -1,0 +1,34 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title "Будущее 2.0" — EHR Service Component Diagram
+
+Container(api_gw, "API Gateway", "Kong")
+Container(backbone, "Event Backbone", "Kafka")
+ContainerDb(ehr_db, "EHR DB", "PostgreSQL + pgcrypto")
+Container(vault, "Vault", "Secrets, ключи шифрования")
+Container(opa, "OPA Policy Engine", "ABAC-политики")
+
+Container_Boundary(EHR, "EHR Service (Java Spring Boot)") {
+  Component(rest, "REST / gRPC Adapter", "Spring Web", "Входящие запросы")
+  Component(app, "Application Layer", "Use cases", "create encounter, append diagnosis")
+  Component(domain, "Domain Model", "DDD", "Patient, Encounter, Diagnosis")
+  Component(consent, "Consent Guard", "", "Проверка согласия перед операциями с PHI")
+  Component(repo, "Repository", "Spring Data", "Транзакционная работа с БД")
+  Component(outbox, "Transactional Outbox", "", "Атомарная публикация событий")
+  Component(crypto, "Crypto Adapter", "Vault SDK", "Column-level шифрование PHI")
+}
+
+Rel(api_gw, rest, "REST / gRPC + JWT")
+Rel(rest, app, "")
+Rel(app, consent, "Проверка согласия")
+Rel(app, opa, "ABAC: лечащий врач + patient_id")
+Rel(app, domain, "")
+Rel(app, crypto, "Шифрование PHI")
+Rel(crypto, vault, "Ключи / транзитное шифрование")
+Rel(domain, repo, "")
+Rel(repo, ehr_db, "SQL")
+Rel(repo, outbox, "Транзакционная запись событий")
+Rel(outbox, backbone, "Публикация: patient.*, encounter.*")
+
+@enduml

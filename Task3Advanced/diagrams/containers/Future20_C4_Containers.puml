@@ -1,0 +1,103 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title "Будущее 2.0" — Container Diagram (TO-BE, горизонт 3 года)
+
+Person(patient, "Пациент / Клиент банка")
+Person(staff, "Сотрудник (врач, оператор, банк)")
+Person(analyst, "Аналитик / Data Scientist")
+
+System_Boundary(Future20, "Будущее 2.0") {
+
+  Container(web, "Web / Mobile Apps", "React / React Native", "Порталы пациента, сотрудника, банка")
+  Container(api_gw, "API Gateway", "Kong", "Единая точка входа, JWT, rate-limit")
+
+  System_Boundary(Medical, "Медицинский домен") {
+    Container(ehr, "EHR Service", "Java", "Медкарты, эпизоды, диагнозы")
+    Container(encounter, "Encounter Service", "Java", "Запись, поток пациента")
+    Container(lab, "Lab Orchestration", "Java", "Заказ и получение анализов")
+  }
+
+  System_Boundary(AI, "ИИ-домен") {
+    Container(ai_api, "AI Inference API", "Python, FastAPI", "Диагностика, NLP заключений")
+    Container(ai_mlops, "ML Training / MLOps", "Kubeflow, MLflow", "Обучение и реестр моделей")
+  }
+
+  System_Boundary(Fintech, "Финтех-домен") {
+    Container(accounts, "Accounts & Ledger", "Go", "Счета и проводки")
+    Container(payments, "Payments", "Go", "Платёжный оркестратор")
+    Container(loans, "Loans & Scoring", "Java / Python", "Кредитный конвейер")
+  }
+
+  System_Boundary(Pharma, "Фарм-домен") {
+    Container(pharma, "Pharma Service", "Java", "Каталог препаратов и e-рецепты")
+  }
+
+  System_Boundary(Device, "Домен медоборудования") {
+    Container(iot_gw, "IoT Gateway", "EMQX / MQTT", "Телеметрия устройств")
+    Container(device, "Device Registry & OTA", "Go", "Устройства, прошивки")
+  }
+
+  System_Boundary(HQ, "Головной офис / HR") {
+    Container(hr, "HR & Finance Service", "Java", "Персонал, оргструктура, GL")
+  }
+
+  Container(backbone, "Event Backbone", "Apache Kafka + Schema Registry", "Асинхронная интеграция доменов, события, DLQ")
+  Container(portal, "Self-Service Data Portal", "React + Trino + Lakehouse", "Data Mesh витрина, самостоятельное построение отчётов")
+  Container(platform, "Platform Services", "IAM, Vault, Observability, CI/CD", "Сквозные платформенные сервисы")
+  Container(legacy, "Legacy Bridge (ACL)", "MS SQL DWH + Camel ESB + Debezium", "Временный мост, выводится к концу года 3")
+}
+
+System_Ext(ext, "Внешние системы", "ЕСИА, НСПК/ЦБ, внешние лаборатории, фарм-партнёры, производители оборудования, ОМС")
+
+' ===== Пользователи =====
+Rel(patient, web, "HTTPS")
+Rel(staff, web, "HTTPS")
+Rel(analyst, portal, "HTTPS")
+Rel(web, api_gw, "JSON/HTTPS")
+
+' ===== API Gateway → домены =====
+Rel(api_gw, ehr, "REST / gRPC")
+Rel(api_gw, encounter, "REST")
+Rel(api_gw, ai_api, "REST")
+Rel(api_gw, accounts, "REST / gRPC")
+Rel(api_gw, payments, "REST")
+Rel(api_gw, loans, "REST")
+Rel(api_gw, pharma, "REST")
+Rel(api_gw, device, "REST")
+Rel(api_gw, hr, "REST")
+
+' ===== Домены → Event Backbone =====
+Rel(ehr, backbone, "Публикует события", "Kafka / outbox")
+Rel(encounter, backbone, "Публикует события", "Kafka")
+Rel(lab, backbone, "Публикует события", "Kafka")
+Rel(ai_api, backbone, "Публикует сигналы", "Kafka")
+Rel(accounts, backbone, "Публикует события", "Kafka")
+Rel(payments, backbone, "Публикует / подписывается", "Kafka")
+Rel(loans, backbone, "Публикует события", "Kafka")
+Rel(pharma, backbone, "Публикует / подписывается", "Kafka")
+Rel(iot_gw, backbone, "Телеметрия", "MQTT → Kafka")
+Rel(device, backbone, "Публикует события", "Kafka")
+Rel(hr, backbone, "Публикует события", "Kafka")
+
+' ===== Data Mesh / Portal =====
+Rel(backbone, portal, "Потоковые витрины", "Streaming ETL")
+
+' ===== Legacy =====
+Rel(legacy, backbone, "CDC из DWH", "Debezium")
+Rel(ehr, legacy, "Постепенно снижающийся трафик", "SQL")
+
+' ===== Platform покрывает всё =====
+Rel(platform, api_gw, "Auth, secrets, observability")
+Rel(platform, backbone, "Observability, secrets")
+
+' ===== Внешние интеграции =====
+Rel(lab, ext, "HL7 FHIR / mTLS")
+Rel(payments, ext, "ISO 20022 / СБП")
+Rel(pharma, ext, "B2B REST / async")
+Rel(iot_gw, ext, "MQTT / mTLS")
+Rel(ai_mlops, ai_api, "Деплой моделей")
+
+SHOW_LEGEND()
+
+@enduml

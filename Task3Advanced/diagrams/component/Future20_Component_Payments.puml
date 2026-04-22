@@ -1,0 +1,34 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title "Будущее 2.0" — Payments Service Component Diagram
+
+Container(api_gw, "API Gateway", "Kong")
+Container(backbone, "Event Backbone", "Kafka")
+Container(accounts, "Accounts & Ledger", "Go")
+Container(vault, "Vault", "Токенизация карт")
+System_Ext(nspk, "НСПК / СБП / ЦБ")
+
+Container_Boundary(Pay, "Payments Service (Go)") {
+  Component(rest, "REST Adapter", "HTTP")
+  Component(saga, "Payment Saga Orchestrator", "Temporal", "Долгоживущий платёжный процесс")
+  Component(idempotency, "Idempotency Guard", "Redis", "Защита от дублей")
+  Component(tokenization, "Card Tokenization Adapter", "Vault SDK", "PCI-DSS: замена PAN на токен")
+  Component(antifraud, "Antifraud Gateway", "", "Синхронный вызов скоринга")
+  Component(nspk_adapter, "NSPK / SWIFT Adapter", "", "ISO 20022 / СБП")
+  Component(outbox, "Transactional Outbox", "", "Публикация событий")
+}
+
+Rel(api_gw, rest, "REST + JWT")
+Rel(rest, idempotency, "Проверка ключа")
+Rel(rest, saga, "Старт платёжного сценария")
+Rel(saga, tokenization, "Токенизация PAN")
+Rel(tokenization, vault, "Transit encryption")
+Rel(saga, antifraud, "Скоринг транзакции")
+Rel(saga, accounts, "Резерв и проводка", "gRPC")
+Rel(saga, nspk_adapter, "Отправка в НСПК")
+Rel(nspk_adapter, nspk, "ISO 20022 / СБП")
+Rel(saga, outbox, "Фиксация события")
+Rel(outbox, backbone, "Publish: payment.*")
+
+@enduml

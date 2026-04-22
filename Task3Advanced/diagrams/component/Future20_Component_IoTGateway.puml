@@ -1,0 +1,30 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title "Будущее 2.0" — IoT Gateway Component Diagram
+
+Container(device, "Device Registry & OTA", "Go")
+Container(backbone, "Event Backbone", "Kafka")
+Container(vault, "Vault", "PKI для device certs")
+System_Ext(hw, "Медицинские устройства", "Клиники, терминалы")
+
+Container_Boundary(IoT, "IoT Gateway (EMQX / MQTT)") {
+  Component(mqtt, "MQTT Broker", "EMQX", "Приём телеметрии")
+  Component(mtls_auth, "mTLS / Cert Auth", "", "Аутентификация устройств по сертификатам")
+  Component(rate_limit, "Rate Limiter", "", "Защита от всплесков трафика")
+  Component(buffer, "Edge Buffer / Spool", "", "Store-and-forward при потере связи")
+  Component(mqtt_kafka_bridge, "MQTT → Kafka Bridge", "", "Трансляция в событийную шину")
+  Component(validator, "Telemetry Validator", "", "Схема, диапазоны значений, отсечение аномалий")
+}
+
+Rel(hw, mqtt, "Телеметрия", "MQTT / TLS")
+Rel(mqtt, mtls_auth, "Проверка сертификата")
+Rel(mtls_auth, vault, "CA / revocation list")
+Rel(mqtt, rate_limit, "")
+Rel(rate_limit, validator, "")
+Rel(validator, mqtt_kafka_bridge, "")
+Rel(mqtt_kafka_bridge, backbone, "Publish: device.telemetry.v1")
+Rel(device, mtls_auth, "Регистрация / отзыв устройств")
+Rel(mqtt, buffer, "Сохранение при нестабильной связи")
+
+@enduml
