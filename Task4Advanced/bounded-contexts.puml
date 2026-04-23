@@ -1,0 +1,96 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title "Будущее 2.0" — Bounded Contexts & Context Map (DDD)
+
+' ===== Core domain =====
+System_Boundary(medical, "Медицинский домен (Core)") {
+  Container(patient_ctx, "Patient Context", "EHR Service", "Агрегат Patient, согласия, демография")
+  Container(encounter_ctx, "Encounter Context", "Encounter Service", "Визит / эпизод лечения, диагнозы, назначения")
+  Container(lab_ctx, "Lab Context", "Lab Orchestration", "Заказ и результаты лабораторных исследований")
+}
+
+System_Boundary(ai, "Домен ИИ-сервисов (Supporting)") {
+  Container(ai_inference_ctx, "AI Inference Context", "AI Inference API", "Запуск моделей, подсказки врачу, объяснимость")
+  Container(mlops_ctx, "MLOps Context", "ML Training / Registry", "Обучение, версии моделей, drift")
+}
+
+System_Boundary(fintech, "Финтех-домен (Core)") {
+  Container(accounts_ctx, "Accounts & Ledger Context", "Accounts Service", "Счета, проводки, остатки")
+  Container(payments_ctx, "Payments Context", "Payments Service", "Платежи, саги, антифрод")
+  Container(loans_ctx, "Loans & Scoring Context", "Loans Service", "Кредитный конвейер, скоринг")
+}
+
+System_Boundary(pharma, "Фарм-домен (Core, новый)") {
+  Container(pharma_ctx, "Pharmacy Context", "Pharma Service", "Каталог препаратов, e-рецепт, взаимодействия")
+}
+
+System_Boundary(device, "Домен медоборудования (Supporting, новый)") {
+  Container(device_reg_ctx, "Device Registry Context", "Device Registry", "Устройства, прошивки, сертификаты")
+  Container(telemetry_ctx, "Telemetry Context", "IoT Gateway", "Потоки телеметрии, алерты оборудования")
+}
+
+System_Boundary(hq, "Домен головного офиса / HR (Generic)") {
+  Container(hr_ctx, "HR & Org Context", "HR Service", "Персонал, оргструктура, роли")
+  Container(finance_ctx, "Corporate Finance Context", "Finance Service", "GL, инвойсы, холдинговая отчётность")
+}
+
+System_Boundary(data, "Аналитический домен (Data Mesh)") {
+  Container(portal_ctx, "Self-Service Analytics Context", "Data Portal", "Каталог, federated queries, обезличенные data products")
+}
+
+Container(legacy_ctx, "Legacy Bridge (ACL, временный)", "DWH + Camel ESB + Debezium", "Anti-Corruption Layer, выводится к концу года 3")
+
+' ===== Context map: типы отношений =====
+' Customer / Supplier
+Rel(encounter_ctx, ai_inference_ctx, "Customer → Supplier: запрос подсказки", "Sync REST")
+Rel(ai_inference_ctx, encounter_ctx, "Upstream события: ai.diagnosis.suggested", "Async event")
+
+Rel(encounter_ctx, lab_ctx, "Customer → Supplier: заказ анализа", "Sync + event")
+Rel(lab_ctx, encounter_ctx, "Upstream события: lab.result.ready", "Async event")
+
+Rel(encounter_ctx, pharma_ctx, "Customer → Supplier: выписка e-рецепта", "Sync + event")
+Rel(pharma_ctx, encounter_ctx, "Upstream события: prescription.dispensed", "Async event")
+
+' Published Language (через Event Backbone)
+Rel(patient_ctx, fintech, "Published Language: patient.registered → создание клиента банка", "Async event")
+Rel(patient_ctx, pharma_ctx, "Published Language: patient.consent.updated", "Async event")
+
+' Shared Kernel минимизирован — только ID + базовые VO в shared-lib
+note right of patient_ctx
+  Shared Kernel (минимальный):
+  PatientId, EncounterId,
+  ClientId, Money, ISO-коды.
+  Остальное — локальные модели.
+end note
+
+' Conformist: отчётность HR идёт от всех
+Rel(hq, portal_ctx, "Conformist: HR/финансовая отчётность собирается из data products")
+
+' ACL: все домены читают legacy только через Legacy Bridge
+Rel(legacy_ctx, medical, "ACL: CDC старых данных EHR/клиентов → события", "Debezium")
+Rel(legacy_ctx, fintech, "ACL: исторические финансовые транзакции", "Debezium")
+Rel(legacy_ctx, hq, "ACL: исторические кадры и инвентаризация", "Debezium")
+
+' Open Host Service / Published Language: Event Backbone
+note as EB
+  Event Backbone (Kafka + Schema Registry)
+  выступает Open Host Service
+  с Published Language (AsyncAPI контракты,
+  BACKWARD-совместимость схем).
+end note
+
+' Data Mesh: каждый домен публикует data product
+Rel(medical, portal_ctx, "Data product: medical.* (обезличенный, без медкарт)", "Iceberg")
+Rel(fintech, portal_ctx, "Data product: fintech.*", "Iceberg")
+Rel(pharma, portal_ctx, "Data product: pharma.*", "Iceberg")
+Rel(device, portal_ctx, "Data product: device.*", "Iceberg")
+Rel(hq, portal_ctx, "Data product: hq.*", "Iceberg")
+
+' AI — специальный case: ему нужны обезличенные данные для обучения
+Rel(portal_ctx, mlops_ctx, "Обезличенные наборы для обучения моделей", "Feature Store / Iceberg")
+Rel(mlops_ctx, ai_inference_ctx, "Деплой моделей и версий", "Model Registry")
+
+SHOW_LEGEND()
+
+@enduml
