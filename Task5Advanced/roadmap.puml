@@ -1,0 +1,66 @@
+@startuml
+title "Будущее 2.0" — Data Mesh Roadmap (3 года)
+
+skinparam defaultFontName "Helvetica"
+skinparam defaultFontSize 11
+
+skinparam rectangle {
+  BorderColor #444
+  BackgroundColor #FAFAFA
+}
+
+' === Три этапа по оси времени ===
+package "Фаза 1. Пилот (0–6 мес.)" as P1 #FFF8DC {
+  rectangle "Бизнес-цель:\nАрхитектурное решение согласовано,\nграницы доменов определены,\nпилот витрины в 1–2 доменах" as p1_goal #FFFFE0
+
+  rectangle "Scope:\n• Финтех/Payments и Медицинский/Encounter — пилоты\n• Единые принципы: EDA, Outbox, Schema Registry, DLQ\n• Event Backbone + AsyncAPI-каталог (Backstage)\n• CDC из DWH (Debezium) для первых 2 data products\n• Self-Service Portal: MVP (Trino + 2 data products)\n• Data Mesh governance federated model: 2 PO" as p1_scope #F5DEB3
+
+  rectangle "Роли и штат:\n• Platform Engineer ×3 (Kafka, k8s, observability)\n• Data Engineer ×2 (streaming ETL, Iceberg)\n• Data Product Owner ×2 (по одному на пилотный домен)\n• BI Аналитик ×2 (self-service, обучение пользователей)\n• DPO / Privacy Officer ×1\n• Architecture Guild (part-time, 5 archs)" as p1_roles #FFE4B5
+
+  rectangle "Артефакты:\n• ADR-реестр запущен\n• AsyncAPI-контракты для первых 10 событий\n• Data product template (Iceberg + catalog + SLO)\n• FinOps showback дашборд per-domain" as p1_art #FFFACD
+
+  rectangle "Exit criteria:\n• 1 critical path на event-driven в проде\n• 2 data products в каталоге, используются аналитиками\n• <1% потери сообщений в Kafka, p95 lag < 5 сек\n• Schema-breaking changes блокируются CI\n• DPO одобрил privacy-flow" as p1_exit #FFDEAD
+}
+
+package "Фаза 2. Масштабирование (6–18 мес.)" as P2 #F0FFF0 {
+  rectangle "Бизнес-цель:\nSelf-service портал работает,\nбизнес-пользователи в доменах\nработают с данными в новой архитектуре,\nдопустимо параллельное legacy" as p2_goal #F0FFF0
+
+  rectangle "Scope:\n• Расширение EDA на Encounter, Lab, AI, Loans, Pharmacy, IoT\n• Streaming marts (Flink → Iceberg) на все ключевые домены\n• ACL для Camel: маршруты переписываются на события\n• Medical data product (без медкарт!) + Fintech + Pharma\n• Row/column-level security (Ranger + OPA)\n• MLOps: drift-мониторинг, shadow deploy\n• Первые 2 региональных namespace (гео-подготовка)\n• Strangler Fig: первые сервисы выводят запись в DWH" as p2_scope #DCF5DC
+
+  rectangle "Роли и штат:\n• Data Product Owner ×6 (по одному на каждый домен)\n• Data Engineer ×6 (domain-embedded)\n• BI Аналитик ×6 (в каждом домене + центр компетенций)\n• Platform Engineer ×5 (Flink, Trino, Ranger, Feature Store)\n• ML Engineer ×3\n• Enablement команда ×2 (обучение domain teams)\n• Architecture Guild (регулярные ADR reviews)" as p2_roles #98FB98
+
+  rectangle "Артефакты:\n• Data Mesh federated governance формализован\n• Data contracts + SLO на каждый data product\n• Fitness functions в CI (запрет кросс-доменных импортов)\n• Chaos game days раз в квартал\n• Per-domain FinOps бюджеты" as p2_art #C8F5C8
+
+  rectangle "Exit criteria:\n• Все 6 доменов публикуют ≥ 1 data product\n• Dashboards NRT (< 1 мин lag) на 3 бизнес-метриках\n• Power BI выведен на 70%\n• Первый регион развёрнут\n• Первое M&A успешно через ACL\n• Legacy DWH на пути к выводу: −40% объёма трафика" as p2_exit #AFEAAF
+}
+
+package "Фаза 3. Вывод легаси и зрелость (18–36 мес.)" as P3 #F0F8FF {
+  rectangle "Бизнес-цель:\nСлабосвязанная событийная платформа,\nCamel и DWH — только \"мосты совместимости\",\nдоменная аналитика на потоках данных,\nгео-расширение 2–3 региона" as p3_goal #F0F8FF
+
+  rectangle "Scope:\n• Сворачивание DWH: последние consumers переключаются\n• Camel ESB → вывод, остаётся минимальный ACL\n• 2–3 региона в проде с per-region OPA и namespace\n• Differential privacy для ML-наборов\n• Data contracts → data-as-a-product SLO официальные\n• Polished self-service: каждый аналитик строит отчёты сам\n• Event sourcing для Payments / Loans (избирательно)\n• IoT на масштабе: новая партнёрская линейка оборудования" as p3_scope #E0F0FF
+
+  rectangle "Роли и штат:\n• Data Mesh steady-state: 6 доменов × (1 PO + 1 DE + 1 BI)\n• Platform team core (~8 чел.)\n• Enablement распределён в домены\n• Architecture Guild — governance-орган\n• SRE on-call per-domain" as p3_roles #B0E0E6
+
+  rectangle "Артефакты:\n• Legacy sunset report (нулевой SQL-трафик в DWH)\n• Catalog of data products (все домены)\n• Annual architecture review\n• Technology Radar v4" as p3_art #D0E0F0
+
+  rectangle "Exit criteria:\n• DWH SQL Server 2008 выключен\n• Camel ESB выключен, ACL сжат до CDC-исторического\n• Все новые приобретения интегрируются через события\n• NRT-отчётность — стандарт\n• SLA per-domain соблюдены ≥ 2 кварталов подряд\n• Риски A4 (legacy не выводится) и O1 (компетенции) закрыты" as p3_exit #C0D8ED
+}
+
+' === Связи по оси времени ===
+P1 -right-> P2 : передача готовности\n(exit criteria P1)
+P2 -right-> P3 : передача готовности\n(exit criteria P2)
+
+' === Роли-легенда ===
+legend right
+  == Ключевые роли Data Mesh ==
+  * **Data Product Owner** — владелец data product в домене: контракт, SLO, приоритеты, ценность для бизнеса.
+  * **Data Engineer** — embedded в домене: строит потоковые и batch витрины, поддерживает SLO.
+  * **BI-аналитик** — работает с бизнесом: формирует срезы, обучает self-service пользователей.
+  * **Platform Engineer** — Event Backbone, k8s, Trino, Ranger, observability.
+  * **ML Engineer** — MLOps pipelines, drift, promote, feature store.
+  * **Enablement (CoP)** — обучение domain teams, golden paths, ревью.
+  * **Architecture Guild** — ADR, fitness functions, технический радар.
+  * **DPO / Privacy** — review privacy-flow, audits, DLP.
+endlegend
+
+@enduml

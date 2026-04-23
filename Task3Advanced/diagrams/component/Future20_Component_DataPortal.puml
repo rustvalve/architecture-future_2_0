@@ -1,0 +1,34 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title "Будущее 2.0" — Self-Service Data Portal Component Diagram
+
+Person(analyst, "Domain Owner / Аналитик")
+Person(ds, "Data Scientist")
+Container(backbone, "Event Backbone", "Kafka")
+ContainerDb(lake, "Data Lakehouse", "S3 + Iceberg")
+
+Container_Boundary(Portal, "Self-Service Data Portal (Data Mesh)") {
+  Component(ui, "Portal UI", "React", "Каталог data products, конструктор отчётов")
+  Component(catalog, "Data Catalog & Lineage", "DataHub / Atlas", "Метаданные, owners, SLA")
+  Component(query, "Federated Query Engine", "Trino", "SQL поверх data products")
+  Component(streaming_etl, "Streaming ETL", "Apache Flink", "Kafka → Iceberg потоковые витрины")
+  Component(anonymizer, "Anonymization & Masking", "Python (Presidio)", "k-anonymity, токенизация, diff. privacy")
+  Component(policy, "Data Access Policy", "OPA + Ranger", "Row / column-level security")
+  Component(bi, "BI / Dashboards", "Metabase, Superset", "Готовые дашборды")
+}
+
+Rel(analyst, ui, "HTTPS")
+Rel(ds, ui, "HTTPS (обезличенные наборы)")
+Rel(ui, catalog, "Поиск data products")
+Rel(ui, query, "Запрос на построение среза")
+Rel(ui, bi, "Просмотр дашбордов")
+Rel(query, policy, "Проверка прав (ABAC, row/col)")
+Rel(query, lake, "SQL")
+Rel(bi, query, "SQL")
+Rel(backbone, streaming_etl, "Kafka consume")
+Rel(streaming_etl, anonymizer, "Обезличивание PHI/PII")
+Rel(anonymizer, lake, "Публикация data products (Iceberg)")
+Rel(streaming_etl, catalog, "Регистрация метаданных / lineage")
+
+@enduml

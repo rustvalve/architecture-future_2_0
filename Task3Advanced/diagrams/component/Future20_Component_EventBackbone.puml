@@ -1,0 +1,33 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title "Будущее 2.0" — Event Backbone Component Diagram
+
+Container(producer, "Доменный сервис (producer)", "Java / Go / Python")
+Container(consumer, "Доменный сервис (consumer)", "Java / Go / Python")
+Container(portal, "Self-Service Data Portal", "Trino, Lakehouse")
+Container(observability, "Observability", "Prometheus, Grafana")
+Container(legacy, "Legacy DWH", "MS SQL Server")
+
+Container_Boundary(Backbone, "Event Backbone") {
+  Component(broker, "Kafka Broker", "Managed Kafka", "Топики, партиции, RF=3 multi-AZ")
+  Component(schema_reg, "Schema Registry", "Confluent / Apicurio", "Avro / Protobuf, BACKWARD compat")
+  Component(connect, "Kafka Connect + Debezium", "", "CDC из legacy DWH и outbox-таблиц")
+  Component(dlq, "DLQ + Retry Processor", "Kafka consumer", "Мёртвые сообщения, replay")
+  Component(event_catalog, "Event Catalog", "Backstage + AsyncAPI", "Описание событий, owners, SLA")
+  Component(mm, "MirrorMaker 2", "", "Geo-репликация между регионами")
+}
+
+Rel(producer, broker, "publish")
+Rel(broker, consumer, "consume")
+Rel(broker, schema_reg, "Валидация схем")
+Rel(legacy, connect, "CDC source")
+Rel(connect, broker, "Events из legacy / outbox")
+Rel(broker, dlq, "Failed / poison messages")
+Rel(dlq, broker, "Retry / replay")
+Rel(broker, mm, "Cross-region mirror")
+Rel(broker, portal, "Streaming ETL в data products")
+Rel(event_catalog, schema_reg, "Источник схем")
+Rel(observability, broker, "Lag, throughput, latency")
+
+@enduml

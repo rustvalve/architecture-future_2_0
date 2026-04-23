@@ -1,0 +1,194 @@
+@startuml
+title "Будущее 2.0" — Event Storming (Big Picture, event-driven платформа)
+
+skinparam rectangle {
+  BorderColor #444
+  FontSize 11
+}
+
+' Легенда цветов Event Storming:
+' Оранжевый — Domain Event (Past Tense)
+' Голубой    — Command
+' Жёлтый     — Actor
+' Розовый    — Policy / Saga
+' Зелёный    — Read Model / Projection
+' Сиреневый  — External System
+' Красный    — Hotspot / Open Question
+
+skinparam defaultFontName "Helvetica"
+
+' ===== Swimlanes как пакеты =====
+
+package "Медицинский домен" as MED #FDF5E6 {
+  rectangle "Actor: Оператор клиники\n(команды)" as a_ops #FFFACD
+  rectangle "Cmd: RegisterPatient" as c_reg #ADD8E6
+  rectangle "Evt: PatientRegistered" as e_reg #FFA500
+  rectangle "Cmd: GiveConsent" as c_cons #ADD8E6
+  rectangle "Evt: PatientConsentUpdated" as e_cons #FFA500
+
+  rectangle "Actor: Врач" as a_doc #FFFACD
+  rectangle "Cmd: OpenEncounter" as c_open #ADD8E6
+  rectangle "Evt: EncounterOpened" as e_open #FFA500
+  rectangle "Cmd: AppendDiagnosis" as c_diag #ADD8E6
+  rectangle "Evt: DiagnosisAppended" as e_diag #FFA500
+  rectangle "Cmd: CloseEncounter" as c_close #ADD8E6
+  rectangle "Evt: EncounterClosed" as e_close #FFA500
+
+  rectangle "Cmd: OrderLabTest" as c_lab #ADD8E6
+  rectangle "Evt: LabOrderCreated" as e_lab_ord #FFA500
+  rectangle "Evt: LabResultReady" as e_lab_res #FFA500
+}
+
+package "Фарм-домен" as PHARMA #FFF0F5 {
+  rectangle "Cmd: IssuePrescription" as c_presc #ADD8E6
+  rectangle "Evt: PrescriptionIssued" as e_presc #FFA500
+  rectangle "Evt: DrugInteractionFlagged" as e_drug #FFA500
+  rectangle "Evt: PrescriptionDispensed" as e_disp #FFA500
+  rectangle "Policy: Warn doctor\non interaction" as p_drug #FFB6C1
+}
+
+package "ИИ-сервисы" as AI #F0FFF0 {
+  rectangle "Cmd: RequestAiDiagnosis" as c_ai #ADD8E6
+  rectangle "Evt: AiDiagnosisSuggested" as e_ai #FFA500
+  rectangle "Evt: ModelRetrained" as e_mlr #FFA500
+  rectangle "Evt: DriftDetected" as e_drift #FFA500
+  rectangle "Policy: Trigger retrain\non drift" as p_drift #FFB6C1
+}
+
+package "Финтех-домен" as FIN #F0F8FF {
+  rectangle "Actor: Клиент банка" as a_cli #FFFACD
+  rectangle "Cmd: OpenAccount" as c_acc #ADD8E6
+  rectangle "Evt: AccountOpened" as e_acc #FFA500
+
+  rectangle "Cmd: InitiatePayment" as c_pay #ADD8E6
+  rectangle "Saga: Payment Saga\n(auth → antifraud → post)" as s_pay #FFB6C1
+  rectangle "Evt: PaymentAuthorized" as e_pa #FFA500
+  rectangle "Evt: PaymentCompleted" as e_pc #FFA500
+  rectangle "Evt: PaymentFailed" as e_pf #FFA500
+
+  rectangle "Cmd: ApplyForLoan" as c_loan #ADD8E6
+  rectangle "Evt: LoanApplicationSubmitted" as e_la #FFA500
+  rectangle "Evt: LoanDecisioned" as e_ld #FFA500
+  rectangle "Evt: LoanDisbursed" as e_ldb #FFA500
+  rectangle "Policy: Scoring\non new application" as p_score #FFB6C1
+}
+
+package "Медоборудование (IoT)" as IOT #FFF5EE {
+  rectangle "Actor: Медустройство" as a_dev #FFFACD
+  rectangle "Evt: DeviceTelemetryReceived" as e_tele #FFA500
+  rectangle "Evt: DeviceAlertRaised" as e_alert #FFA500
+  rectangle "Evt: DeviceFirmwareUpdated" as e_fw #FFA500
+}
+
+package "Головной офис / HR" as HQ #F5F5F5 {
+  rectangle "Cmd: HireEmployee" as c_hire #ADD8E6
+  rectangle "Evt: EmployeeHired" as e_hire #FFA500
+  rectangle "Evt: EmployeeChanged" as e_chg #FFA500
+  rectangle "Evt: InvoicePosted" as e_inv #FFA500
+}
+
+package "Аналитика / Data Portal" as DATA #FFF8DC {
+  rectangle "Read Model:\nDomain Data Products\n(Iceberg)" as rm_dp #90EE90
+  rectangle "Read Model:\nBI Dashboards" as rm_bi #90EE90
+}
+
+package "Legacy Bridge (ACL, временный)" as LEGACY #E6E6FA {
+  rectangle "Evt: LegacyClientImported\n(via CDC)" as e_lcl #FFA500
+  rectangle "Evt: LegacyTransactionImported" as e_ltx #FFA500
+}
+
+' ===== Внешние системы =====
+rectangle "Ext: ЕСИА / Госуслуги" as ext_esia #DDA0DD
+rectangle "Ext: НСПК / СБП / ЦБ" as ext_nspk #DDA0DD
+rectangle "Ext: Лаборатории" as ext_lab #DDA0DD
+rectangle "Ext: Фарм-партнёры" as ext_pharm #DDA0DD
+
+' ===== Потоки команд и событий =====
+a_ops --> c_reg
+c_reg --> e_reg
+a_ops --> c_cons
+c_cons --> e_cons
+
+a_doc --> c_open
+c_open --> e_open
+a_doc --> c_diag
+c_diag --> e_diag
+a_doc --> c_close
+c_close --> e_close
+
+e_open --> c_ai : Policy:\nавто-запрос ИИ
+c_ai --> e_ai
+e_ai --> a_doc : подсказка врачу (read model)
+
+a_doc --> c_lab
+c_lab --> e_lab_ord
+e_lab_ord --> ext_lab : HL7 FHIR
+ext_lab --> e_lab_res
+e_lab_res --> a_doc : уведомление
+
+a_doc --> c_presc
+c_presc --> p_drug
+p_drug --> e_drug : если взаимодействие
+p_drug --> e_presc
+e_presc --> ext_pharm
+ext_pharm --> e_disp
+
+a_cli --> c_acc
+c_acc --> e_acc
+e_reg --> c_acc : Policy: авто-подготовка\nклиента банка (на согласии)
+
+a_cli --> c_pay
+c_pay --> s_pay
+s_pay --> e_pa
+s_pay --> ext_nspk : ISO 20022 / СБП
+s_pay --> e_pc
+s_pay --> e_pf
+
+a_cli --> c_loan
+c_loan --> e_la
+e_la --> p_score
+p_score --> c_ai : скоринг через ИИ
+e_ai --> e_ld : применить решение
+e_ld --> e_ldb
+
+a_dev --> e_tele
+e_tele --> e_alert : при превышении порога
+e_alert --> a_doc : эскалация врачу
+
+c_hire --> e_hire
+e_hire --> e_chg
+
+' Read-side: все события → data products
+e_reg ..> rm_dp
+e_close ..> rm_dp
+e_pc ..> rm_dp
+e_ld ..> rm_dp
+e_presc ..> rm_dp
+e_tele ..> rm_dp
+e_chg ..> rm_dp
+e_inv ..> rm_dp
+rm_dp --> rm_bi
+
+' Legacy ACL
+e_lcl ..> rm_dp
+e_ltx ..> rm_dp
+
+' ЕСИА
+a_cli --> ext_esia : OIDC identity
+ext_esia ..> c_acc
+
+' Drift-policy
+e_drift --> p_drift
+p_drift --> e_mlr
+
+legend right
+  |= Цвет |= Значение |
+  |<#FFA500>| Domain Event (past tense) |
+  |<#ADD8E6>| Command |
+  |<#FFFACD>| Actor |
+  |<#FFB6C1>| Policy / Saga |
+  |<#90EE90>| Read Model / Projection |
+  |<#DDA0DD>| External System |
+endlegend
+
+@enduml

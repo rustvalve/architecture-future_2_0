@@ -1,0 +1,49 @@
+@startuml
+title "Будущее 2.0" — Technology Radar (Extended: Techs + Patterns)
+
+skinparam defaultFontName "Helvetica"
+skinparam defaultFontSize 11
+skinparam rectangleBorderColor #555
+skinparam rectangleBackgroundColor #FAFAFA
+
+' Легенда колец:
+' ADOPT  — стандарт де-факто, внедряем широко
+' TRIAL  — используем в пилотах и первых проде, с оглядкой
+' ASSESS — исследуем, формируем мнение, без продовых обязательств
+' HOLD   — не использовать / выводим из эксплуатации
+
+package "Квадрант 1. Languages & Frameworks" as Q1 #FFF8DC {
+  rectangle "ADOPT\n• Java 21 + Spring Boot 3 (EHR, Encounter, HR)\n• Go 1.22 (Accounts, Payments, Device Registry)\n• Python 3.12 + FastAPI (AI Inference, Anonymization)\n• TypeScript + React 18 (Web / Mobile)\n• Kotlin (новые микросервисы Medical)" as q1_adopt #A8E6A3
+  rectangle "TRIAL\n• React Native (мобильные клиенты)\n• gRPC + Protobuf (intra-domain)\n• Rust (высоконагруженные adapters IoT)\n• Temporal SDK (Java / Go) для саг" as q1_trial #D4F1A6
+  rectangle "ASSESS\n• WebAssembly для on-device ML\n• Dagger.io для CI-пайплайнов\n• Effect-TS (frontend)" as q1_assess #FFE4A0
+  rectangle "HOLD\n• PowerBuilder — вывод\n• Classic ASP / .NET Framework 3.5\n• Python 2.x" as q1_hold #FFB6B6
+}
+
+package "Квадрант 2. Platforms & Infrastructure" as Q2 #F0F8FF {
+  rectangle "ADOPT\n• Apache Kafka (managed) — Event Backbone\n• PostgreSQL 16 — операционные БД доменов\n• Kubernetes (managed)\n• S3-compatible Object Storage + Apache Iceberg\n• Vault (HCP / self-hosted) — секреты, KEK\n• Keycloak — IAM / SSO\n• Terraform + Crossplane (IaC)" as q2_adopt #A8E6A3
+  rectangle "TRIAL\n• Apache Flink — streaming ETL\n• Trino — federated queries над Iceberg\n• EMQX — MQTT-broker для IoT\n• TimescaleDB — телеметрия временных рядов\n• ClickHouse / StarRocks — OLAP для тяжёлых дашбордов" as q2_trial #D4F1A6
+  rectangle "ASSESS\n• Apache Pulsar (альтернатива Kafka для multi-tenant)\n• Redpanda\n• Apache Doris\n• Nomad (вместо k8s для отдельных workload)\n• Managed Feature Store as a Service" as q2_assess #FFE4A0
+  rectangle "HOLD\n• Microsoft SQL Server 2008 (DWH) — выводим\n• Oracle DB для новых сервисов\n• On-prem VMware для новой нагрузки" as q2_hold #FFB6B6
+}
+
+package "Квадрант 3. Tools" as Q3 #FFF0F5 {
+  rectangle "ADOPT\n• Schema Registry (Confluent / Apicurio) — Avro\n• Debezium — CDC\n• Prometheus + Grafana + Loki\n• OpenTelemetry — tracing\n• ArgoCD / GitHub Actions — CI/CD\n• Cosign + SBOM (CycloneDX)\n• OPA + Gatekeeper (policy-as-code)\n• DataHub — каталог данных и lineage" as q3_adopt #A8E6A3
+  rectangle "TRIAL\n• MLflow + Feast (MLOps)\n• Kubeflow / KServe\n• Presidio — обезличивание PII/PHI\n• Backstage — developer portal + AsyncAPI каталог\n• Apache Ranger — row/column security\n• Metabase / Superset — BI\n• Apache Airflow — orchestration batch (переходный)" as q3_trial #D4F1A6
+  rectangle "ASSESS\n• dbt — трансформации над Iceberg\n• Great Expectations / Soda Core — data quality\n• CockroachDB — multi-region OLTP\n• Temporal.io как полноценный бизнес-оркестратор" as q3_assess #FFE4A0
+  rectangle "HOLD\n• Power BI (кастомизации над DWH) — заменяется\n• Apache Camel ESB — переходит в ACL и выводится\n• Jenkins self-hosted без IaC\n• Self-hosted GitLab CE без HA" as q3_hold #FFB6B6
+}
+
+package "Квадрант 4. Techniques & Architectural Patterns" as Q4 #F5FFFA {
+  rectangle "ADOPT\n• Event-Driven Architecture (EDA)\n• Domain-Driven Design + bounded contexts\n• Transactional Outbox\n• CDC как first-class integration\n• Schema Registry contracts (BACKWARD)\n• Policy-as-Code (OPA, Rego)\n• Privacy-by-Design, k-anonymity\n• IaC (Terraform) + GitOps\n• Fitness Functions / arch-tests в CI\n• SRE-подход: SLO/Error Budget" as q4_adopt #A8E6A3
+  rectangle "TRIAL\n• Data Mesh (domain-owned data products)\n• Self-Service BI (federated Trino + Iceberg)\n• Saga orchestration (Temporal / Camunda)\n• Anti-Corruption Layer (ACL) для legacy\n• Strangler Fig pattern для вывода DWH\n• Service Mesh (Istio / Linkerd)\n• MLOps pipelines + drift monitoring\n• Architecture Decision Records (ADR)\n• FinOps showback per-domain" as q4_trial #D4F1A6
+  rectangle "ASSESS\n• Event Sourcing (для Payments, Loans)\n• CQRS (избирательно)\n• Data Contracts + data-as-a-product SLO\n• Platform Engineering Team Topologies\n• Differential Privacy для ML-наборов\n• Chaos Engineering как регулярная практика\n• Green Software Engineering (FinOps+)" as q4_assess #FFE4A0
+  rectangle "HOLD\n• Shared-database integration\n• Business logic в stored procedures DWH\n• Point-to-point ESB routing\n• Big-bang legacy replacement\n• Centralized data lake с одним owner-ом\n• «Ручная» data governance без каталога" as q4_hold #FFB6B6
+}
+
+' Размещаем квадранты в 2×2 сетку через невидимые связи
+Q1 -[hidden]right- Q2
+Q1 -[hidden]down- Q3
+Q2 -[hidden]down- Q4
+Q3 -[hidden]right- Q4
+
+@enduml
